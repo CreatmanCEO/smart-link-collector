@@ -10,3 +10,7 @@ httpx==0.28.1
 
 # Environment Variables
 python-dotenv==1.0.1
+
+# WhatsApp / Twilio (optional - for WhatsApp support)
+flask==3.0.0
+twilio==9.0.0
