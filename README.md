@@ -137,12 +137,47 @@ python bot.py
 </details>
 
 <details>
-<summary><b>3. Claude Code CLI</b> (2 min)</summary>
+<summary><b>3. Claude Code CLI</b> (5 min)</summary>
+
+**Local machine (Windows/Mac/Linux):**
 
 ```bash
+# Install Node.js first: https://nodejs.org/
 npm install -g @anthropic-ai/claude-code
-claude login
+claude login  # Opens browser for auth
 ```
+
+**Server deployment (headless):**
+
+Claude CLI stores credentials in `~/.claude/.credentials.json`. On a server without a browser, you need to copy credentials from your local machine.
+
+```bash
+# On your local machine (after claude login):
+cat ~/.claude/.credentials.json
+
+# On server - create dedicated user (recommended):
+sudo useradd -m -s /bin/bash botuser
+sudo su - botuser
+
+# Install Claude CLI
+npm install -g @anthropic-ai/claude-code
+
+# Create credentials directory
+mkdir -p ~/.claude
+
+# Paste your credentials:
+nano ~/.claude/.credentials.json
+# (paste the JSON from your local machine)
+
+# Verify it works:
+claude --version
+claude --print -p "Say hello"
+```
+
+**Why a dedicated user?**
+- Isolates bot permissions
+- Claude credentials are per-user (`~/.claude/`)
+- Easier to manage with systemd
 
 </details>
 
@@ -171,7 +206,18 @@ CREDENTIALS_PATH=credentials.json
 ## Deployment
 
 ```bash
-# systemd service
+# 1. Setup as dedicated user (if not done during Claude setup)
+sudo useradd -m -s /bin/bash botuser
+sudo su - botuser
+cd ~
+git clone https://github.com/CreatmanCEO/smart-link-collector.git
+cd smart-link-collector
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+# Configure .env, credentials.json, and ~/.claude/.credentials.json
+
+# 2. Create systemd service
 sudo nano /etc/systemd/system/link-collector.service
 ```
 
@@ -182,17 +228,21 @@ After=network.target
 
 [Service]
 Type=simple
-User=youruser
-WorkingDirectory=/home/youruser/smart-link-collector
-ExecStart=/home/youruser/smart-link-collector/.venv/bin/python bot.py
+User=botuser
+WorkingDirectory=/home/botuser/smart-link-collector
+ExecStart=/home/botuser/smart-link-collector/.venv/bin/python bot.py
 Restart=always
+RestartSec=10
 
 [Install]
 WantedBy=multi-user.target
 ```
 
 ```bash
+sudo systemctl daemon-reload
 sudo systemctl enable --now link-collector
+sudo systemctl status link-collector  # Check if running
+sudo journalctl -u link-collector -f  # View logs
 ```
 
 ---
@@ -201,10 +251,12 @@ sudo systemctl enable --now link-collector
 
 | Issue | Fix |
 |-------|-----|
-| Sheets error | Check `credentials.json` path, verify sheet is shared |
-| Claude not found | Run `claude login` |
-| Bot silent | Verify `BOT_TOKEN` |
-| Rate limited | Bot auto-handles with 5-10s delays |
+| Sheets error | Check `credentials.json` path, verify sheet is shared with service account |
+| `claude: command not found` | Install Node.js, then `npm install -g @anthropic-ai/claude-code` |
+| `Claude: Not logged in` | Run `claude login` locally, copy `~/.claude/.credentials.json` to server |
+| Claude works locally but not on server | Create dedicated user, copy credentials to that user's `~/.claude/` |
+| Bot silent | Verify `BOT_TOKEN` in `.env` |
+| Rate limited by sites | Bot auto-handles with 5-10s delays between requests |
 
 ---
 
@@ -346,12 +398,47 @@ python bot.py
 </details>
 
 <details>
-<summary><b>3. Claude Code CLI</b> (2 мин)</summary>
+<summary><b>3. Claude Code CLI</b> (5 мин)</summary>
+
+**Локально (Windows/Mac/Linux):**
 
 ```bash
+# Сначала установите Node.js: https://nodejs.org/
 npm install -g @anthropic-ai/claude-code
-claude login
+claude login  # Откроет браузер для авторизации
 ```
+
+**На сервере (без браузера):**
+
+Claude CLI хранит credentials в `~/.claude/.credentials.json`. На сервере без браузера нужно скопировать credentials с локальной машины.
+
+```bash
+# На локальной машине (после claude login):
+cat ~/.claude/.credentials.json
+
+# На сервере - создайте отдельного пользователя (рекомендуется):
+sudo useradd -m -s /bin/bash botuser
+sudo su - botuser
+
+# Установите Claude CLI
+npm install -g @anthropic-ai/claude-code
+
+# Создайте директорию для credentials
+mkdir -p ~/.claude
+
+# Вставьте credentials:
+nano ~/.claude/.credentials.json
+# (вставьте JSON с локальной машины)
+
+# Проверьте работу:
+claude --version
+claude --print -p "Say hello"
+```
+
+**Зачем отдельный пользователь?**
+- Изоляция прав бота
+- Credentials привязаны к пользователю (`~/.claude/`)
+- Проще управлять через systemd
 
 </details>
 
@@ -368,9 +455,11 @@ claude login
 
 | Проблема | Решение |
 |----------|---------|
-| Ошибка Sheets | Проверьте путь к `credentials.json` и доступ к таблице |
-| Claude not found | Выполните `claude login` |
-| Бот молчит | Проверьте `BOT_TOKEN` |
+| Ошибка Sheets | Проверьте путь к `credentials.json` и доступ к таблице для service account |
+| `claude: command not found` | Установите Node.js, затем `npm install -g @anthropic-ai/claude-code` |
+| `Claude: Not logged in` | Выполните `claude login` локально, скопируйте `~/.claude/.credentials.json` на сервер |
+| Claude работает локально, но не на сервере | Создайте отдельного пользователя, скопируйте credentials в его `~/.claude/` |
+| Бот молчит | Проверьте `BOT_TOKEN` в `.env` |
 | Rate limit сайтов | Бот автоматически делает паузы 5-10 сек |
 
 ---
