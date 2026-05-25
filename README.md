@@ -46,6 +46,46 @@ python bot.py
 
 WhatsApp is optional — set the Twilio variables in `.env` and run the Flask webhook on a publicly reachable host.
 
+## Supported link formats
+
+The bot handles product URLs from most major platforms. Categories are detected automatically by the LLM:
+
+| Category | Example sources | Typical extracted fields |
+|---|---|---|
+| Cars | auto.ru, avito, drom | Make, model, year, mileage, engine, price |
+| Phones / laptops | DNS, M.Video, citilink | Brand, model, RAM, storage, display, price |
+| Apartments | Cian, Avito, Domclick | Rooms, area, floor, address, price |
+| Appliances | any e-commerce | Brand, model, power, dimensions, price |
+| Generic | any URL | Title, price, description |
+
+New categories are added on the fly when the LLM encounters an unfamiliar product type.
+
+## Example workflow
+
+```
+User  -->  sends avito.ru/cars/... link to Telegram bot
+Bot   -->  fetches page HTML via httpx
+Bot   -->  sends HTML to Claude: "extract car spec as JSON"
+Claude -->  { "category": "car", "make": "Toyota", "model": "Camry", ... }
+Bot   -->  finds or creates "car" columns in Google Sheet
+Bot   -->  appends row, replies "Added: Toyota Camry 2023 — 2,800,000 RUB"
+```
+
+## Architecture
+
+```
+Telegram / WhatsApp
+        |
+    bot.py (aiogram / Flask-Twilio)
+        |
+   +---------+-----------+
+   |         |           |
+ httpx    Claude API   gspread
+ (fetch)  (extract)    (write)
+```
+
+Single-process, single-file design. No database, no queue — Google Sheets is the persistence layer. Rate limiting is handled in-process with simple token-bucket logic.
+
 ## Limitations
 
 - LLM extraction is only as good as the page. Heavily-JS sites that ship empty HTML (some marketplaces) can return thin specs.
